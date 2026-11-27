@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d3a8a">
+<title>Ritter-Abenteuer – Ulrich-von-Hutten-Schule</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=MedievalSharp&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--blau:#1d3a8a;--blau2:#2c52b8;--gold:#e8b931;--gold2:#c9971a;--rot:#c0392b;--creme:#fbf3df;--tinte:#3a2a14;--gruen:#2e8b57}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--blau);overflow:hidden;font-family:Nunito,system-ui,sans-serif;color:var(--tinte);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:
+ radial-gradient(circle at 20% 10%,#2c52b8 0,transparent 50%),radial-gradient(circle at 80% 90%,#16306f 0,transparent 55%),var(--blau)}
+#hud{width:100%;max-width:900px;display:flex;justify-content:space-between;align-items:center;padding:8px 14px;color:#fff;font-weight:800;font-size:17px;gap:8px}
+#hud .pill{background:rgba(0,0,0,.25);border:2px solid var(--gold);border-radius:999px;padding:4px 12px;white-space:nowrap}
+#ton{background:none;border:none;font-size:22px;cursor:pointer;padding:0 4px}
+canvas{display:block;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.35);border:3px solid var(--gold);touch-action:none}
+#tipp{color:#fff;opacity:.9;font-weight:700;text-align:center;padding:12px 16px;font-size:16px}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(10,20,50,.6);z-index:10}
+.ov.show{display:flex}
+.karte{background:var(--creme);border:4px solid var(--gold);border-radius:18px;max-width:460px;width:100%;padding:20px 18px 18px;box-shadow:0 10px 30px rgba(0,0,0,.4);text-align:center;max-height:100%;overflow:auto;position:relative}
+h1,h2,.mittel{font-family:MedievalSharp,Georgia,serif;font-weight:400;color:var(--blau);margin:.2em 0 .3em}
+h1{font-size:30px;line-height:1.1}h2{font-size:24px}
+p{margin:.4em 0;font-size:17px;line-height:1.35}
+.btn{display:block;width:100%;margin:10px 0 0;padding:14px 12px;font:800 18px Nunito,system-ui,sans-serif;border-radius:14px;border:3px solid var(--gold2);background:var(--blau);color:#fff;cursor:pointer;box-shadow:0 4px 0 #0f2357}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #0f2357}
+.btn.opt{background:#fff;color:var(--tinte);border-color:#d7c08a;box-shadow:0 3px 0 #d7c08a;text-align:left;font-weight:700}
+.btn.opt.falsch{background:#f6d5d1;border-color:var(--rot);color:#8a2318;box-shadow:none;opacity:.75}
+.btn.opt.richtig{background:#d6f0df;border-color:var(--gruen);color:#1b5e3a}
+.btn.gold{background:var(--gold);color:var(--tinte);box-shadow:0 4px 0 var(--gold2)}
+input{width:100%;font:700 20px Nunito,system-ui,sans-serif;padding:12px;border-radius:12px;border:3px solid #d7c08a;text-align:center;background:#fff;margin-top:6px}
+.station{display:inline-block;background:var(--rot);color:#fff;font-weight:800;border-radius:999px;padding:3px 12px;font-size:14px;letter-spacing:.5px}
+#feedback{min-height:1.4em;font-weight:800;margin-top:10px}
+#feedback.falsch{color:var(--rot)}#feedback.richtig{color:var(--gruen)}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+/* Urkunde */
+#urkunde .karte{background:
+ linear-gradient(#fffaf0,#f6e8c6);border:none;outline:6px double var(--gold2);outline-offset:-14px;padding:30px 26px}
+.siegel{width:90px;height:100px;margin:6px auto}
+.urk-name{font-family:MedievalSharp,Georgia,serif;font-size:32px;color:var(--rot);border-bottom:2px solid var(--gold2);display:inline-block;padding:0 10px;margin:6px 0;word-break:break-word}
+.urk-titel{font-family:MedievalSharp,Georgia,serif;font-size:22px;color:var(--blau);line-height:1.2}
+.klein{font-size:14px;opacity:.8}
+.konfetti{position:fixed;top:-20px;width:10px;height:14px;z-index:20;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <span class="pill" id="hudStation">Station 1/6</span>
+    <span><span class="pill" id="hudWappen">🛡️ 0</span> <button id="ton" aria-label="Ton an oder aus">🔊</button></span>
+  </div>
+  <canvas id="c"></canvas>
+  <div id="tipp">Tippe irgendwo auf den Bildschirm zum Springen.<br>Zweimal tippen = Doppelsprung!</div>
+</div>
+
+<!-- Start -->
+<div class="ov show" id="start"><div class="karte">
+  <svg width="110" height="120" viewBox="0 0 110 120" aria-hidden="true" id="startRitter"></svg>
+  <h1>Das Ritter-Abenteuer</h1>
+  <p>Hilf unserem kleinen Ritter, die <b>Ulrich-von-Hutten-Schule</b> zu erkunden!</p>
+  <p>Spring über Hindernisse, sammle <b>Wappen</b> 🛡️ und beantworte an jeder Station eine Frage.</p>
+  <p class="klein">Du weißt eine Antwort nicht? Frag einfach einen Schüler hier im Raum!</p>
+  <input id="name" maxlength="24" placeholder="Wie heißt du?" autocomplete="off">
+  <button class="btn gold" id="los">Los geht's, Ritter! ⚔️</button>
+</div></div>
+
+<!-- Frage -->
+<div class="ov" id="frage"><div class="karte" id="frageKarte">
+  <span class="station" id="fStation">Station</span>
+  <h2 id="fOrt">Ort</h2>
+  <p id="fText"><b>Frage</b></p>
+  <div id="fOpts"></div>
+  <div id="feedback"></div>
+  <button class="btn gold" id="weiter" style="display:none">Weiter, Ritter! ➜</button>
+</div></div>
+
+<!-- Urkunde -->
+<div class="ov" id="urkunde"><div class="karte">
+  <div class="mittel" style="font-size:34px;color:var(--gold2)">Urkunde</div>
+  <p>Hiermit wird</p>
+  <div class="urk-name" id="uName">Name</div>
+  <p>feierlich ernannt zum</p>
+  <div class="urk-titel">Ritter-Anwärter der<br>Ulrich-von-Hutten-Schule</div>
+  <svg class="siegel" viewBox="0 0 90 100" aria-hidden="true" id="siegel"></svg>
+  <p><b id="uWappen">0</b> Wappen gesammelt · alle 6 Stationen gemeistert</p>
+  <p class="klein" id="uDatum"></p>
+  <p class="klein">Zeig diese Urkunde vor und hol dir deine Belohnung ab! 🍭</p>
+  <button class="btn" id="nochmal">Noch einmal spielen</button>
+</div></div>
+
+<script>
+"use strict";
+/* ---------- Inhalte ---------- */
+const STATIONEN=[
+ {ort:"Am Schultor",deko:"burg",wand:["#9fc3e8","#d8ecfa"],boden:"#8b7355",hind:["stein","fass","busch"],
+  frage:"Unsere Schule trägt den Namen eines echten Ritters. Wie heißt er?",
+  opts:["Ulrich von Hutten","Ritter Kunibert","König Artus"],
+  info:"Richtig! Unsere Schule ist nach dem Ritter Ulrich von Hutten benannt."},
+ {ort:"Im Schulflur",deko:"flur",wand:["#e9dcc0","#f4ead6"],boden:"#a0522d",hind:["tasche","stuhl","kegel"],
+  frage:"Wann beginnt bei uns der Schultag?",
+  opts:["um 7:30 Uhr","um 8:30 Uhr","um 9:00 Uhr"],
+  info:"Genau! Die erste Stunde beginnt um 7:30 Uhr."},
+ {ort:"In der Bibliothek",deko:"bib",wand:["#d9c3a0","#ecdcc0"],boden:"#6d4c33",hind:["buecher","globus","buecher"],
+  frage:"Im Stundenplan steht manchmal „KL“. Was bedeutet das?",
+  opts:["Klassenleiterstunde","Kunst und Lesen","Kleine Lernpause"],
+  info:"Super! KL ist die Klassenleiterstunde mit deiner Klassenleitung."},
+ {ort:"Im Fachraum",deko:"labor",wand:["#cfe6e0","#e6f4f0"],boden:"#5f6f7a",hind:["kolben","kiste","kolben"],
+  frage:"Ab Klasse 7 gibt es Wahlpflichtfächer (WP). Was kannst du da wählen?",
+  opts:["WAT, Naturwissenschaften, Polnisch oder Französisch, Sport","Reiten, Zaubern und Burgenbau","Nur noch mehr Mathe"],
+  info:"Richtig! Zur Wahl stehen WAT, Naturwissenschaften, eine Fremdsprache (Polnisch oder Französisch) und Sport."},
+ {ort:"In der Turnhalle",deko:"halle",wand:["#f1d9a8","#f8eacb"],boden:"#c58b4a",hind:["ball","huerde","kegel"],
+  frage:"Wer im Wahlpflichtfach Sport ist, kann eine besondere Ausbildung machen. Welche?",
+  opts:["Schiedsrichterausbildung","Drachenreiter-Ausbildung","Burgwächter-Ausbildung"],
+  info:"Stark! Im WP-Fach Sport gibt es die Schiedsrichterausbildung."},
+ {ort:"Auf dem Schulhof",deko:"hof",wand:["#a8d4f0","#e0f2fc"],boden:"#7f8c8d",hind:["busch","tasche","ball"],
+  frage:"Schau auf den Stundenplan einer 7. Klasse: Wann ist freitags Schluss?",
+  opts:["um 12:05 Uhr","um 14:15 Uhr","um 15:30 Uhr"],
+  info:"Juhu! Freitags ist nach der 5. Stunde um 12:05 Uhr Schluss. Wochenende!"}
+];
+const LAENGE=3400; // Strecke pro Station
+
+/* ---------- Grundgerüst ---------- */
+const cv=document.getElementById("c"),ctx=cv.getContext("2d");
+const H=400,BODEN=335;let W=700,S=1,DPR=1;
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  const vw=window.innerWidth,vh=window.innerHeight;
+  const maxH=vh-110,maxW=Math.min(vw-12,900);
+  S=Math.min(maxH/H,maxW/560); if(S<=0)S=.5;
+  W=Math.max(560,Math.min(maxW/S,1000));
+  cv.style.width=(W*S)+"px";cv.style.height=(H*S)+"px";
+  cv.width=Math.round(W*S*DPR);cv.height=Math.round(H*S*DPR);
+}
+window.addEventListener("resize",resize);resize();
+
+/* ---------- Ton ---------- */
+let tonAn=true,AC=null;
+function ton(f,d,typ,vol){ if(!tonAn)return; try{
+  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(),g=AC.createGain();o.type=typ||"square";o.frequency.value=f;
+  g.gain.setValueAtTime(vol||.06,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);
+  o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){} }
+const sSprung=()=>ton(520,.12,"square",.04),sWappen=()=>{ton(880,.08,"triangle",.08);setTimeout(()=>ton(1320,.12,"triangle",.08),70)},
+ sAua=()=>ton(140,.25,"sawtooth",.05),sRichtig=()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>ton(f,.18,"triangle",.08),i*110)),
+ sFalsch=()=>ton(200,.3,"triangle",.07);
+document.getElementById("ton").onclick=e=>{tonAn=!tonAn;e.target.textContent=tonAn?"🔊":"🔇";};
+
+/* ---------- Spielzustand ---------- */
+let zustand="start",station=0,wappen=0,spielerName="";
+let held,hinder,muenzen,funken,tor,dist,naechstH,welt,banner,zeit=0;
+function stationStart(){
+  held={x:110,y:BODEN,vy:0,amBoden:true,spruenge:0,aua:0,lauf:0};
+  hinder=[];muenzen=[];funken=[];tor=null;dist=0;naechstH=650;welt=0;
+  tempo=230+station*14;banner=2.2;
+  hud();
+}
+let tempo=230;
+function hud(){
+  document.getElementById("hudStation").textContent="Station "+(station+1)+"/6 · "+STATIONEN[station].ort.replace(/^(Am|Im|In der|Auf dem) /,"");
+  document.getElementById("hudWappen").textContent="🛡️ "+wappen;
+}
+
+/* ---------- Steuerung ---------- */
+function springen(){
+  if(zustand!=="lauf")return;
+  if(held.amBoden){held.vy=-840;held.amBoden=false;held.spruenge=1;sSprung();}
+  else if(held.spruenge<2){held.vy=-720;held.spruenge=2;sSprung();for(let i=0;i<6;i++)funken.push({x:held.x,y:held.y,vx:(Math.random()-.5)*200,vy:Math.random()*120,t:.5,f:"#fff"});}
+}
+document.getElementById("app").addEventListener("pointerdown",e=>{if(e.target.id==="ton")return;e.preventDefault();springen();});
+window.addEventListener("keydown",e=>{if(e.code==="Space"||e.code==="ArrowUp"){e.preventDefault();springen();}});
+
+/* ---------- Spielschleife ---------- */
+const MASSE={stein:[52,34],fass:[40,50],busch:[58,38],tasche:[44,42],stuhl:[42,56],kegel:[32,40],buecher:[42,54],globus:[40,58],kolben:[34,48],kiste:[50,42],ball:[36,36],huerde:[48,50]};
+function spawnen(){
+  const st=STATIONEN[station];const typ=st.hind[Math.floor(Math.random()*st.hind.length)];
+  const [w,h]=MASSE[typ];const x=W+40;
+  hinder.push({typ,x,w,h,rot:0,vx:typ==="ball"?-70:0,getroffen:false});
+  // Wappen-Bogen über dem Hindernis oder davor
+  const art=Math.random();
+  if(art<.55){for(let i=0;i<3;i++)muenzen.push({x:x-40+i*48+w/2-24,y:BODEN-h-55-Math.sin(i/2*Math.PI)*45,weg:false,ph:Math.random()*6});}
+  else if(art<.85){const y=BODEN-30-Math.random()*20;for(let i=0;i<3;i++)muenzen.push({x:x+w+90+i*40,y,weg:false,ph:Math.random()*6});}
+  else{muenzen.push({x:x+w/2,y:BODEN-h-150,weg:false,ph:0,gross:true});}
+  naechstH=dist+330+Math.random()*320+tempo*.35;
+}
+let letzte=0;
+function schleife(t){
+  const dt=Math.min(.033,(t-letzte)/1000||0);letzte=t;zeit+=dt;
+  if(zustand==="lauf")update(dt);
+  zeichnen();
+  requestAnimationFrame(schleife);
+}
+function update(dt){
+  if(banner>0)banner-=dt;
+  const v=tempo*(held.aua>0?.6:1);
+  dist+=v*dt;welt+=v*dt;
+  if(!tor&&dist>=naechstH&&dist<LAENGE-500)spawnen();
+  if(!tor&&dist>=LAENGE){tor={x:W+60};}
+  // Held
+  held.vy+=2300*dt;held.y+=held.vy*dt;
+  if(held.y>=BODEN){held.y=BODEN;held.vy=0;held.amBoden=true;held.spruenge=0;}
+  held.lauf+=v*dt*.045;if(held.aua>0)held.aua-=dt;
+  // Objekte
+  for(const o of hinder){o.x-=(v-o.vx)*dt;if(o.typ==="ball")o.rot-=(v+70)*dt/18;}
+  for(const m of muenzen)m.x-=v*dt;
+  hinder=hinder.filter(o=>o.x>-100);muenzen=muenzen.filter(m=>m.x>-50&&!m.weg);
+  // Kollision (großzügig)
+  const hx=held.x-14,hw=28,hy=held.y-58,hh=56;
+  for(const o of hinder){
+    if(o.getroffen||held.aua>0)continue;
+    const ox=o.x+6,ow=o.w-12,oy=BODEN-o.h+6,oh=o.h-6;
+    if(hx<ox+ow&&hx+hw>ox&&hy<oy+oh&&hy+hh>oy){
+      o.getroffen=true;held.aua=1.1;held.vy=-420;held.amBoden=false;sAua();
+      if(wappen>0){wappen--;hud();funken.push({x:held.x,y:held.y-70,vx:0,vy:-60,t:1,txt:"-1 🛡️"});}
+      if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}
+    }
+  }
+  for(const m of muenzen){
+    const r=m.gross?20:13;
+    if(Math.abs(m.x-held.x)<r+16&&m.y>hy-r&&m.y<held.y+r){
+      m.weg=true;const plus=m.gross?3:1;wappen+=plus;hud();sWappen();
+      for(let i=0;i<8;i++)funken.push({x:m.x,y:m.y,vx:(Math.random()-.5)*260,vy:(Math.random()-.5)*260,t:.45,f:"#f5d142"});
+      if(plus>1)funken.push({x:m.x,y:m.y-20,vx:0,vy:-60,t:1,txt:"+3 🛡️"});
+    }
+  }
+  for(const f of funken){f.x+=f.vx*dt;f.y+=f.vy*dt;f.t-=dt;}
+  funken=funken.filter(f=>f.t>0);
+  // Tor
+  if(tor){tor.x-=v*dt;if(tor.x<=held.x+30&&held.amBoden){zustand="frage";setTimeout(frageZeigen,350);}}
+}
+
+/* ---------- Zeichnen ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function zeichnen(){
+  ctx.setTransform(S*DPR,0,0,S*DPR,0,0);
+  const st=STATIONEN[station];
+  const g=ctx.createLinearGradient(0,0,0,BODEN);g.addColorStop(0,st.wand[0]);g.addColorStop(1,st.wand[1]);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  deko(st.deko,welt*.45);
+  // Boden
+  ctx.fillStyle=st.boden;ctx.fillRect(0,BODEN,W,H-BODEN);
+  ctx.fillStyle="rgba(0,0,0,.12)";
+  const off=welt%60;for(let x=-off;x<W;x+=60)ctx.fillRect(x,BODEN,30,H-BODEN);
+  ctx.fillStyle="rgba(255,255,255,.18)";ctx.fillRect(0,BODEN,W,4);
+  if(tor)torZeichnen(tor.x);
+  for(const m of muenzen)wappenZeichnen(m.x,m.y+Math.sin(zeit*4+m.ph)*3,m.gross?1.6:1);
+  for(const o of hinder)hindernis(o);
+  ritter(held?held.x:110,held?held.y:BODEN,held||{amBoden:true,lauf:0,aua:0});
+  for(const f of funken){ctx.globalAlpha=Math.max(0,Math.min(1,f.t*2));
+    if(f.txt){ctx.font="800 20px Nunito,sans-serif";ctx.fillStyle="#7a1f14";ctx.textAlign="center";ctx.fillText(f.txt,f.x,f.y);}
+    else{ctx.fillStyle=f.f;ctx.beginPath();ctx.arc(f.x,f.y,3,0,7);ctx.fill();}}
+  ctx.globalAlpha=1;
+  if(zustand==="lauf"&&banner>0){
+    ctx.globalAlpha=Math.min(1,banner*2);
+    const bw=Math.min(420,W-40),bx=(W-bw)/2;
+    ctx.fillStyle="rgba(29,58,138,.92)";rr(bx,40,bw,76,16);ctx.fill();
+    ctx.strokeStyle="#e8b931";ctx.lineWidth=4;ctx.stroke();
+    ctx.textAlign="center";ctx.fillStyle="#e8b931";ctx.font="800 18px Nunito,sans-serif";
+    ctx.fillText("Station "+(station+1)+" von 6",W/2,70);
+    ctx.fillStyle="#fff";ctx.font="30px MedievalSharp,Georgia,serif";ctx.fillText(st.ort,W/2,104);
+    ctx.globalAlpha=1;
+  }
+  // Fortschrittsbalken
+  if(zustand!=="start"){const p=Math.min(1,dist/LAENGE);
+    ctx.fillStyle="rgba(0,0,0,.25)";rr(16,14,W-32,10,5);ctx.fill();
+    ctx.fillStyle="#e8b931";rr(16,14,(W-32)*p,10,5);ctx.fill();
+    wappenZeichnen(16+(W-32)*p,19,.7);}
+}
+function ritter(x,y,h){
+  ctx.save();ctx.translate(x,y);
+  if(h.aua>0&&Math.floor(h.aua*12)%2===0)ctx.globalAlpha=.4;
+  const s=Math.sin(h.lauf),bob=h.amBoden?Math.abs(Math.sin(h.lauf))*3:0;
+  ctx.translate(0,-bob);
+  // Schatten
+  ctx.fillStyle="rgba(0,0,0,.18)";ctx.beginPath();ctx.ellipse(0,bob+(BODEN-y)+2,18,5,0,0,7);ctx.fill();
+  // Beine
+  const b1=h.amBoden?s*10:-6,b2=h.amBoden?-s*10:8;
+  ctx.fillStyle="#7d8a99";ctx.strokeStyle="#3b4552";ctx.lineWidth=2;
+  [[b1,-8],[b2,6]].forEach(([d,ox])=>{ctx.save();ctx.translate(ox*.5,-20);ctx.rotate(d*.04);rr(-5,0,10,18,3);ctx.fill();ctx.stroke();ctx.fillStyle="#3b4552";rr(-6,15,14,6,3);ctx.fill();ctx.fillStyle="#7d8a99";ctx.restore();});
+  // Umhang
+  ctx.fillStyle="#c0392b";ctx.beginPath();ctx.moveTo(-10,-46);ctx.quadraticCurveTo(-26-s*3,-30,-22-s*4,-16);ctx.lineTo(-8,-20);ctx.closePath();ctx.fill();
+  // Körper (Wappenrock)
+  ctx.fillStyle="#1d3a8a";rr(-13,-48,26,30,7);ctx.fill();ctx.strokeStyle="#0f2357";ctx.stroke();
+  ctx.fillStyle="#e8b931";ctx.fillRect(-13,-26,26,4);
+  ctx.beginPath();ctx.moveTo(0,-44);ctx.lineTo(5,-37);ctx.lineTo(0,-30);ctx.lineTo(-5,-37);ctx.closePath();ctx.fill();
+  // Schwert-Arm
+  ctx.save();ctx.translate(10,-40);ctx.rotate(h.amBoden?-0.3+s*.15:-1.1);
+  ctx.fillStyle="#d0d6de";ctx.fillRect(2,-24,4,24);ctx.fillStyle="#e8b931";ctx.fillRect(-2,-2,12,4);ctx.fillStyle="#6d4c33";ctx.fillRect(2,2,4,6);
+  ctx.fillStyle="#7d8a99";ctx.beginPath();ctx.arc(4,4,5,0,7);ctx.fill();ctx.restore();
+  // Kopf / Helm
+  ctx.fillStyle="#c9d1db";ctx.strokeStyle="#3b4552";ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.arc(0,-64,17,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#f6d2b0";rr(-4,-70,17,15,6);ctx.fill();
+  ctx.fillStyle="#2b1d10";ctx.beginPath();ctx.arc(3,-64,2.2,0,7);ctx.arc(10,-64,2.2,0,7);ctx.fill();
+  ctx.strokeStyle="#a0522d";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(6.5,-60,3,0.2,Math.PI-.2);ctx.stroke();
+  ctx.fillStyle="#9aa5b2";ctx.fillRect(-6,-76,22,5);
+  // Federbusch
+  ctx.fillStyle="#c0392b";ctx.beginPath();ctx.moveTo(-2,-80);ctx.quadraticCurveTo(-14-s*2,-100,-26-s*3,-86);ctx.quadraticCurveTo(-14,-88,-6,-76);ctx.fill();
+  ctx.fillStyle="#e8b931";ctx.beginPath();ctx.arc(-2,-80,3,0,7);ctx.fill();
+  // Schild
+  ctx.save();ctx.translate(-12,-36);
+  ctx.fillStyle="#e8b931";ctx.strokeStyle="#8a6510";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(-9,-10);ctx.lineTo(9,-10);ctx.lineTo(9,2);ctx.quadraticCurveTo(9,10,0,14);ctx.quadraticCurveTo(-9,10,-9,2);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle="#c0392b";ctx.fillRect(-2,-10,4,22);ctx.restore();
+  ctx.restore();
+}
+function wappenZeichnen(x,y,k){
+  ctx.save();ctx.translate(x,y);ctx.scale(k,k);
+  ctx.fillStyle="#e8b931";ctx.strokeStyle="#8a6510";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(-11,-12);ctx.lineTo(11,-12);ctx.lineTo(11,1);ctx.quadraticCurveTo(11,10,0,15);ctx.quadraticCurveTo(-11,10,-11,1);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle="#1d3a8a";ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(11,-12);ctx.lineTo(11,1);ctx.quadraticCurveTo(11,10,0,15);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#fff";ctx.font="bold 11px Georgia,serif";ctx.textAlign="center";ctx.fillText("H",-5,3);
+  ctx.fillStyle="rgba(255,255,255,.6)";ctx.fillRect(-8,-10,3,6);
+  ctx.restore();
+}
+function hindernis(o){
+  const x=o.x,y=BODEN,w=o.w,h=o.h;ctx.save();ctx.lineWidth=2.5;ctx.strokeStyle="#3a2a14";
+  switch(o.typ){
+  case"stein":ctx.fillStyle="#8e9aa6";rr(x,y-h,w,h,8);ctx.fill();ctx.stroke();ctx.strokeStyle="rgba(0,0,0,.25)";ctx.beginPath();ctx.moveTo(x+w/2,y-h);ctx.lineTo(x+w/2,y-h/2);ctx.moveTo(x,y-h/2);ctx.lineTo(x+w,y-h/2);ctx.stroke();break;
+  case"fass":ctx.fillStyle="#a0642c";rr(x,y-h,w,h,10);ctx.fill();ctx.stroke();ctx.fillStyle="#555";ctx.fillRect(x,y-h+10,w,4);ctx.fillRect(x,y-14,w,4);break;
+  case"busch":ctx.fillStyle="#3c8d3c";[[.25,.55,.32],[.55,.4,.38],[.8,.6,.28]].forEach(([a,b,r])=>{ctx.beginPath();ctx.arc(x+w*a,y-h*b,h*r*1.2,0,7);ctx.fill();});ctx.fillRect(x+4,y-h*.45,w-8,h*.45);ctx.fillStyle="#e74c3c";[[.3,.5],[.6,.3],[.75,.6]].forEach(([a,b])=>{ctx.beginPath();ctx.arc(x+w*a,y-h*b,3,0,7);ctx.fill();});break;
+  case"tasche":ctx.fillStyle="#d35400";rr(x,y-h,w,h,10);ctx.fill();ctx.stroke();ctx.fillStyle="#e67e22";rr(x+6,y-h*.55,w-12,h*.4,6);ctx.fill();ctx.stroke();ctx.strokeStyle="#3a2a14";ctx.beginPath();ctx.arc(x+w/2,y-h,8,Math.PI,0);ctx.stroke();break;
+  case"stuhl":ctx.fillStyle="#2980b9";ctx.fillRect(x+4,y-h,w-8,h*.45);ctx.strokeRect(x+4,y-h,w-8,h*.45);ctx.fillRect(x,y-h*.5,w,7);ctx.fillStyle="#555";ctx.fillRect(x+3,y-h*.5,4,h*.5);ctx.fillRect(x+w-7,y-h*.5,4,h*.5);break;
+  case"kegel":ctx.fillStyle="#e67e22";ctx.beginPath();ctx.moveTo(x+w/2,y-h);ctx.lineTo(x+w,y);ctx.lineTo(x,y);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#fff";ctx.fillRect(x+w*.28,y-h*.5,w*.44,6);break;
+  case"buecher":["#c0392b","#2c52b8","#27ae60","#8e44ad"].forEach((c,i)=>{ctx.fillStyle=c;const bh=h/4;rr(x+(i%2?3:-2),y-bh*(i+1),w-(i%2?4:0),bh-1,3);ctx.fill();ctx.stroke();ctx.fillStyle="rgba(255,255,255,.7)";ctx.fillRect(x+w-10+(i%2?-1:-2),y-bh*(i+1)+3,4,bh-7);});break;
+  case"globus":ctx.fillStyle="#6d4c33";ctx.fillRect(x+w/2-3,y-18,6,16);ctx.fillRect(x+6,y-5,w-12,5);ctx.fillStyle="#3498db";ctx.beginPath();ctx.arc(x+w/2,y-h+20,20,0,7);ctx.fill();ctx.stroke();ctx.fillStyle="#27ae60";ctx.beginPath();ctx.ellipse(x+w/2-5,y-h+15,8,6,.5,0,7);ctx.ellipse(x+w/2+8,y-h+28,6,5,0,0,7);ctx.fill();break;
+  case"kolben":ctx.fillStyle="rgba(255,255,255,.8)";ctx.beginPath();ctx.moveTo(x+w/2-6,y-h);ctx.lineTo(x+w/2+6,y-h);ctx.lineTo(x+w/2+6,y-h*.6);ctx.lineTo(x+w,y);ctx.lineTo(x,y);ctx.lineTo(x+w/2-6,y-h*.6);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle="#2ecc71";ctx.beginPath();ctx.moveTo(x+6,y-12);ctx.lineTo(x+w-6,y-12);ctx.lineTo(x+w-1,y-2);ctx.lineTo(x+1,y-2);ctx.fill();
+    ctx.fillStyle="rgba(46,204,113,.7)";ctx.beginPath();ctx.arc(x+w/2+Math.sin(zeit*3)*3,y-h-8-((zeit*20)%14),4,0,7);ctx.fill();break;
+  case"kiste":ctx.fillStyle="#c8a165";ctx.fillRect(x,y-h,w,h);ctx.strokeRect(x,y-h,w,h);ctx.beginPath();ctx.moveTo(x,y-h);ctx.lineTo(x+w,y);ctx.moveTo(x+w,y-h);ctx.lineTo(x,y);ctx.stroke();break;
+  case"ball":ctx.translate(x+w/2,y-h/2);ctx.rotate(o.rot);ctx.fillStyle="#e67e22";ctx.beginPath();ctx.arc(0,0,h/2,0,7);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-h/2,0);ctx.lineTo(h/2,0);ctx.moveTo(0,-h/2);ctx.lineTo(0,h/2);ctx.stroke();break;
+  case"huerde":ctx.fillStyle="#fff";ctx.fillRect(x,y-h,w,10);ctx.strokeRect(x,y-h,w,10);ctx.fillStyle="#c0392b";for(let i=0;i<w;i+=16)ctx.fillRect(x+i,y-h,8,10);ctx.fillStyle="#555";ctx.fillRect(x+2,y-h,4,h);ctx.fillRect(x+w-6,y-h,4,h);ctx.fillRect(x-4,y-4,14,4);ctx.fillRect(x+w-10,y-4,14,4);break;
+  }
+  ctx.restore();
+}
+function torZeichnen(x){
+  ctx.save();
+  ctx.fillStyle="#7f6a55";ctx.fillRect(x-10,BODEN-190,130,190);
+  for(let i=0;i<5;i++)ctx.fillRect(x-10+i*28,BODEN-208,16,20);
+  ctx.fillStyle="#4a2f17";ctx.beginPath();ctx.moveTo(x+15,BODEN);ctx.lineTo(x+15,BODEN-100);ctx.arc(x+55,BODEN-100,40,Math.PI,0);ctx.lineTo(x+95,BODEN);ctx.fill();
+  ctx.strokeStyle="#2b1a0c";ctx.lineWidth=3;for(let i=25;i<95;i+=14){ctx.beginPath();ctx.moveTo(x+i,BODEN);ctx.lineTo(x+i,BODEN-120);ctx.stroke();}
+  // Wimpel
+  ctx.fillStyle="#1d3a8a";ctx.beginPath();ctx.moveTo(x+40,BODEN-185);ctx.lineTo(x+70,BODEN-185);ctx.lineTo(x+70,BODEN-150);ctx.lineTo(x+55,BODEN-160);ctx.lineTo(x+40,BODEN-150);ctx.fill();
+  ctx.fillStyle="#e8b931";ctx.font="bold 18px Georgia";ctx.textAlign="center";ctx.fillText("?",x+55,BODEN-164);
+  ctx.restore();
+}
+function deko(art,o){
+  const T=260;const st=-(o%T);
+  for(let x=st-T;x<W+T;x+=T){
+    const i=Math.floor((x+o)/T);
+    ctx.save();
+    switch(art){
+    case"burg":
+      ctx.fillStyle="rgba(255,255,255,.8)";ctx.beginPath();ctx.arc(x+60,70+(i%3)*12,22,0,7);ctx.arc(x+88,66+(i%3)*12,28,0,7);ctx.arc(x+118,72+(i%3)*12,20,0,7);ctx.fill();
+      ctx.fillStyle="#b8a88e";ctx.fillRect(x,BODEN-140,T,140);ctx.fillStyle="#a59378";
+      for(let k=0;k<T;k+=40)ctx.fillRect(x+k,BODEN-158,24,20);
+      ctx.strokeStyle="rgba(0,0,0,.12)";ctx.lineWidth=2;for(let r=BODEN-120;r<BODEN;r+=24){ctx.beginPath();ctx.moveTo(x,r);ctx.lineTo(x+T,r);ctx.stroke();}
+      ctx.fillStyle="#c0392b";ctx.fillRect(x+180,BODEN-230,4,90);ctx.beginPath();ctx.moveTo(x+184,BODEN-230);ctx.lineTo(x+220,BODEN-218);ctx.lineTo(x+184,BODEN-206);ctx.fill();break;
+    case"flur":
+      for(let k=0;k<3;k++){ctx.fillStyle=["#3d7ab8","#4b8bc9","#3d7ab8"][k];ctx.fillRect(x+10+k*38,BODEN-170,34,170);ctx.strokeStyle="#264f78";ctx.lineWidth=2;ctx.strokeRect(x+10+k*38,BODEN-170,34,170);ctx.fillStyle="#cfd8e0";ctx.fillRect(x+36+k*38,BODEN-100,4,14);for(let l=0;l<3;l++)ctx.fillRect(x+16+k*38,BODEN-160+l*7,22,3);}
+      if(i%2===0){ctx.fillStyle="#fff";ctx.fillRect(x+150,BODEN-220,90,70);ctx.strokeStyle="#1d3a8a";ctx.lineWidth=3;ctx.strokeRect(x+150,BODEN-220,90,70);ctx.fillStyle="#1d3a8a";ctx.font="bold 10px Nunito,sans-serif";ctx.textAlign="center";ctx.fillText("STUNDENPLAN",x+195,BODEN-208);ctx.strokeStyle="#c9971a";ctx.lineWidth=1;for(let r=0;r<4;r++)for(let c=0;c<5;c++)ctx.strokeRect(x+156+c*16,BODEN-200+r*11,16,11);}
+      else{ctx.fillStyle="#9fd3f5";ctx.fillRect(x+150,BODEN-240,90,90);ctx.strokeStyle="#fff";ctx.lineWidth=6;ctx.strokeRect(x+150,BODEN-240,90,90);ctx.beginPath();ctx.moveTo(x+195,BODEN-240);ctx.lineTo(x+195,BODEN-150);ctx.stroke();}
+      break;
+    case"bib":
+      ctx.fillStyle="#7b5333";ctx.fillRect(x+10,BODEN-230,200,230);ctx.fillStyle="#5a3b22";
+      for(let r=0;r<4;r++){ctx.fillRect(x+10,BODEN-230+r*57,200,6);let bx=x+16;let n=(i*7+r*3)%5;
+        while(bx<x+200){const bw=8+((n*13)%9),bh=36+((n*7)%14);ctx.fillStyle=["#c0392b","#2c52b8","#27ae60","#e8b931","#8e44ad","#d35400"][n%6];ctx.fillRect(bx,BODEN-230+r*57+57-bh,bw,bh);bx+=bw+2;n++;}
+        ctx.fillStyle="#5a3b22";}
+      ctx.fillStyle="#1d3a8a";ctx.font="bold 13px Nunito,sans-serif";ctx.textAlign="center";if(i%3===0){ctx.fillStyle="#fff";rr(x+60,BODEN-262,100,24,6);ctx.fill();ctx.fillStyle="#1d3a8a";ctx.fillText("BIBLIOTHEK",x+110,BODEN-245);}
+      break;
+    case"labor":
+      ctx.fillStyle="#2e4a3a";ctx.fillRect(x+20,BODEN-250,150,95);ctx.strokeStyle="#a0522d";ctx.lineWidth=5;ctx.strokeRect(x+20,BODEN-250,150,95);
+      ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.font="16px Georgia";ctx.fillStyle="#fff";ctx.textAlign="left";ctx.fillText(["H₂O","CO₂","NaCl"][i%3],x+40,BODEN-210);ctx.fillText("E = m·c²".slice(0,i%2?8:3),x+40,BODEN-180);
+      ctx.fillStyle="#ddd";ctx.fillRect(x,BODEN-90,T,12);ctx.fillStyle="#8b9aa5";ctx.fillRect(x+10,BODEN-78,T-20,78);
+      ["#e74c3c","#3498db","#f1c40f"].forEach((c,k)=>{ctx.fillStyle="rgba(255,255,255,.85)";ctx.fillRect(x+30+k*60,BODEN-118,14,28);ctx.fillStyle=c;ctx.fillRect(x+30+k*60,BODEN-104,14,14);});break;
+    case"halle":
+      ctx.fillStyle="#b07a3e";for(let k=0;k<5;k++)ctx.fillRect(x+20+k*8,BODEN-220,4,220);for(let r=0;r<10;r++)ctx.fillRect(x+16,BODEN-215+r*22,40,4);
+      ctx.strokeStyle="#c0392b";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,BODEN-40);ctx.lineTo(x+T,BODEN-40);ctx.stroke();
+      if(i%2===0){ctx.fillStyle="#fff";ctx.fillRect(x+150,BODEN-250,70,46);ctx.strokeStyle="#333";ctx.lineWidth=2;ctx.strokeRect(x+150,BODEN-250,70,46);ctx.strokeStyle="#e74c3c";ctx.beginPath();ctx.ellipse(x+185,BODEN-200,16,5,0,0,7);ctx.stroke();ctx.strokeStyle="#ccc";ctx.beginPath();ctx.moveTo(x+170,BODEN-200);ctx.lineTo(x+178,BODEN-176);ctx.lineTo(x+192,BODEN-176);ctx.lineTo(x+200,BODEN-200);ctx.stroke();}
+      else{ctx.fillStyle="#e8b931";ctx.font="bold 30px Nunito,sans-serif";ctx.textAlign="center";ctx.fillText("⚽ 🏀 🏐",x+180,BODEN-200);}break;
+    case"hof":
+      ctx.fillStyle="#fff59d";if(i%4===0){ctx.beginPath();ctx.arc(x+60,70,26,0,7);ctx.fill();}
+      ctx.fillStyle="rgba(255,255,255,.85)";ctx.beginPath();ctx.arc(x+150,60+(i%2)*20,20,0,7);ctx.arc(x+175,55+(i%2)*20,26,0,7);ctx.fill();
+      ctx.fillStyle="#d98b5f";ctx.fillRect(x,BODEN-120,T,120);ctx.fillStyle="#bfe3f7";for(let k=0;k<3;k++){ctx.fillRect(x+20+k*80,BODEN-100,46,40);}
+      ctx.fillStyle="#6d4c33";ctx.fillRect(x+230,BODEN-90,10,90);ctx.fillStyle="#3c8d3c";ctx.beginPath();ctx.arc(x+235,BODEN-110,40,0,7);ctx.fill();break;
+    }
+    ctx.restore();
+  }
+}
+
+/* ---------- Fragen ---------- */
+let ersterVersuch=true;
+function mischen(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function frageZeigen(){
+  const st=STATIONEN[station];ersterVersuch=true;
+  document.getElementById("fStation").textContent="Station "+(station+1)+" von 6";
+  document.getElementById("fOrt").textContent=st.ort;
+  document.getElementById("fText").innerHTML="<b>"+st.frage+"</b>";
+  const box=document.getElementById("fOpts");box.innerHTML="";
+  const fb=document.getElementById("feedback");fb.textContent="";fb.className="";
+  document.getElementById("weiter").style.display="none";
+  mischen(st.opts).forEach(t=>{const b=document.createElement("button");b.className="btn opt";b.textContent=t;
+    b.onclick=e=>{e.stopPropagation();antwort(b,t===st.opts[0]);};box.appendChild(b);});
+  document.getElementById("frage").classList.add("show");
+}
+function antwort(b,ok){
+  const fb=document.getElementById("feedback"),st=STATIONEN[station];
+  if(b.disabled)return;
+  if(ok){
+    b.classList.add("richtig");document.querySelectorAll("#fOpts .btn").forEach(x=>x.disabled=true);
+    let txt=st.info;if(ersterVersuch){wappen+=3;txt+=" Beim ersten Versuch: +3 Wappen! 🛡️";}else{wappen+=1;txt+=" +1 Wappen 🛡️";}
+    hud();fb.className="richtig";fb.textContent=txt;sRichtig();
+    const w=document.getElementById("weiter");w.style.display="block";w.textContent=station<5?"Weiter, Ritter! ➜":"Zur Urkunde! 📜";
+  }else{
+    ersterVersuch=false;b.classList.add("falsch");b.disabled=true;sFalsch();
+    fb.className="falsch";fb.textContent="Hmm, das stimmt noch nicht. Frag einen Schüler hier im Raum, der weiß es bestimmt! Dann probier es nochmal.";
+    const k=document.getElementById("frageKarte");k.classList.remove("shake");void k.offsetWidth;k.classList.add("shake");
+  }
+}
+document.getElementById("weiter").onclick=e=>{e.stopPropagation();document.getElementById("frage").classList.remove("show");
+  if(station<5){station++;stationStart();zustand="lauf";}else urkundeZeigen();};
+
+/* ---------- Start & Urkunde ---------- */
+function svgRitter(el){ // kleiner Ritter fürs Startbild
+  el.innerHTML='<ellipse cx="55" cy="114" rx="26" ry="5" fill="rgba(0,0,0,.15)"/>'+
+  '<rect x="40" y="88" width="11" height="24" rx="3" fill="#7d8a99" stroke="#3b4552" stroke-width="2"/><rect x="59" y="88" width="11" height="24" rx="3" fill="#7d8a99" stroke="#3b4552" stroke-width="2"/>'+
+  '<path d="M38 60 Q18 80 24 100 L40 92Z" fill="#c0392b"/><rect x="34" y="56" width="42" height="40" rx="10" fill="#1d3a8a" stroke="#0f2357" stroke-width="2"/>'+
+  '<rect x="34" y="82" width="42" height="5" fill="#e8b931"/><path d="M55 61 l7 9 -7 9 -7 -9z" fill="#e8b931"/>'+
+  '<rect x="80" y="14" width="6" height="40" fill="#d0d6de" stroke="#8a96a3"/><rect x="74" y="52" width="18" height="5" fill="#e8b931"/><circle cx="83" cy="60" r="6" fill="#7d8a99"/>'+
+  '<circle cx="55" cy="36" r="24" fill="#c9d1db" stroke="#3b4552" stroke-width="3"/><rect x="42" y="27" width="28" height="20" rx="8" fill="#f6d2b0"/>'+
+  '<circle cx="50" cy="35" r="3" fill="#2b1d10"/><circle cx="62" cy="35" r="3" fill="#2b1d10"/><path d="M50 41 q6 5 12 0" stroke="#a0522d" stroke-width="2" fill="none"/>'+
+  '<rect x="38" y="20" width="34" height="6" fill="#9aa5b2"/><path d="M55 12 Q40 -6 22 8 Q40 4 52 18Z" fill="#c0392b"/>'+
+  '<path d="M22 64 h24 v16 q0 12 -12 18 q-12 -6 -12 -18z" fill="#e8b931" stroke="#8a6510" stroke-width="2"/><rect x="32" y="64" width="4" height="33" fill="#c0392b"/>';
+}
+svgRitter(document.getElementById("startRitter"));
+document.getElementById("siegel").innerHTML='<path d="M5 5 h80 v40 q0 35 -40 52 q-40 -17 -40 -52z" fill="#e8b931" stroke="#8a6510" stroke-width="4"/>'+
+ '<path d="M45 5 h40 v40 q0 35 -40 52z" fill="#1d3a8a"/><text x="45" y="60" text-anchor="middle" font-family="Georgia" font-weight="bold" font-size="38" fill="#fff" stroke="#8a6510" stroke-width="1">UvH</text>';
+document.getElementById("start").addEventListener("pointerdown",e=>e.stopPropagation());
+document.getElementById("frage").addEventListener("pointerdown",e=>e.stopPropagation());
+document.getElementById("urkunde").addEventListener("pointerdown",e=>e.stopPropagation());
+document.getElementById("los").onclick=()=>{
+  spielerName=document.getElementById("name").value.trim()||"Tapferer Ritter";
+  document.getElementById("start").classList.remove("show");
+  station=0;wappen=0;stationStart();zustand="lauf";ton(660,.1,"triangle",.06);
+};
+document.getElementById("name").addEventListener("keydown",e=>{if(e.key==="Enter")document.getElementById("los").click();});
+function urkundeZeigen(){
+  zustand="ende";
+  document.getElementById("uName").textContent=spielerName;
+  document.getElementById("uWappen").textContent=wappen;
+  document.getElementById("uDatum").textContent="Tag der offenen Tür, "+new Date().toLocaleDateString("de-DE",{day:"numeric",month:"long",year:"numeric"});
+  document.getElementById("urkunde").classList.add("show");
+  const farben=["#e8b931","#c0392b","#1d3a8a","#2e8b57","#fff"];
+  for(let i=0;i<60;i++){const k=document.createElement("div");k.className="konfetti";k.style.left=Math.random()*100+"vw";k.style.background=farben[i%5];k.style.animationDuration=(2+Math.random()*2.5)+"s";k.style.animationDelay=Math.random()*1.2+"s";document.body.appendChild(k);setTimeout(()=>k.remove(),5000);}
+  sRichtig();
+}
+document.getElementById("nochmal").onclick=()=>{document.getElementById("urkunde").classList.remove("show");document.getElementById("start").classList.add("show");zustand="start";station=0;wappen=0;held=null;hinder=[];muenzen=[];funken=[];tor=null;dist=0;hud();};
+document.addEventListener("visibilitychange",()=>{letzte=performance.now();});
+hinder=[];muenzen=[];funken=[];dist=0;welt=0;hud();
+requestAnimationFrame(schleife);
+</script>
+</body>
+</html>
